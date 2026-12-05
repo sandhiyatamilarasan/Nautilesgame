@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html>
+<body style="background:#020b14; margin:0">
+  <canvas id="game" width="800" height="450" style="display:block; max-width:100%; height:auto"></canvas>
+  <script>
+    const ctx = document.getElementById("game").getContext("2d");
+    const canvas = document.getElementById("game");
+    let x = 60;
+    let y = 300;
+    let speedX = 0;
+    let speedY = 0;
+    let room = 1;
+    let pressure = 0;
+    let gameState = "start";
+    const keys = {};
+    const samples = [
+      [410, 434, 486, 656], // 1 Hydrogen
+      [447, 502, 588, 668], // 2 Helium
+      [405, 436, 546, 578]  // 3 Mercury
+    ];
+    const sampleKeys = {
+      "1": 0, "2": 1, "3": 2,
+      Numpad1: 0, Numpad2: 1, Numpad3: 2
+    };
+    let lock = Math.floor(Math.random() * 3);
+    let sample = null;
+    let doorAttempted = false;
+
+    addEventListener("keydown", e => {
+      if (gameState === "start" && e.key === "Enter") {
+        gameState = "playing";
+        return;
+      }
+      if (e.key.toLowerCase() === "r" && gameState !== "start") {
+        restart();
+        return;
+      }
+      if (gameState !== "playing") return;
+      if (e.key.toLowerCase() === "t") {
+        room = 5;
+        x = 60;
+        y = 300;
+        speedX = 0;
+        speedY = 0;
+        sample = null;
+        lock = Math.floor(Math.random() * 3);
+        doorAttempted = false;
+        return;
+      }
+      keys[e.key] = true;
+      const near = Math.hypot(x - 400, y - 300) < 70;
+      const sampleKey = sampleKeys[e.key] !== undefined ? e.key : e.code;
+      if (near && sampleKeys[sampleKey] !== undefined) {
+        sample = sampleKeys[sampleKey];
+      }
+    });
+    addEventListener("keyup", e => keys[e.key] = false);
+
+    function restart() {
+      x = 60;
+      y = 300;
+      speedX = 0;
+      speedY = 0;
+      room = 1;
+      pressure = 0;
+      sample = null;
+      lock = Math.floor(Math.random() * 3);
+      doorAttempted = false;
+      for (const key in keys) keys[key] = false;
+      gameState = "playing";
+    }
+
+    function spectrum(top, lines) {
+      for (let i = 0; i < 320; i++) {
+        ctx.fillStyle = "hsl(" + (270 - i * 270 / 320) + ",100%,50%)";
+        ctx.fillRect(240 + i, top, 1, 40);
+      }
+      ctx.fillStyle = "black";
+      for (const nm of lines) ctx.fillRect(240 + (nm - 380), top, 3, 40);
+    }
+
+    let previousTime = 0;
+    function loop(time) {
+      const frameScale = previousTime ? Math.min((time - previousTime) / 16.67, 3) : 1;
+      previousTime = time;
+
+      if (gameState === "playing") {
+        // High-friction rooms stop quickly; other rooms keep a little momentum.
+        const friction = room % 2 === 1 ? 0.65 : 0.92;
+        if (keys.ArrowLeft) speedX -= 0.55 * frameScale;
+        if (keys.ArrowRight) speedX += 0.55 * frameScale;
+        if (keys.ArrowUp) speedY -= 0.55 * frameScale;
+        if (keys.ArrowDown) speedY += 0.55 * frameScale;
+        speedX = Math.max(-4, Math.min(4, speedX));
+        speedY = Math.max(-4, Math.min(4, speedY));
+        speedX *= Math.pow(friction, frameScale);
+        speedY *= Math.pow(friction, frameScale);
+        x += speedX * frameScale;
+        y += speedY * frameScale;
+
+        // Keep the whole player circle inside the canvas.
+        if (x < 18) { x = 18; speedX = 0; }
+        if (x > canvas.width - 18) { x = canvas.width - 18; speedX = 0; }
+        if (y < 18) { y = 18; speedY = 0; }
+        if (y > canvas.height - 18) { y = canvas.height - 18; speedY = 0; }
+
+        // At 60 frames per second, a full bar takes about 300 seconds.
+        pressure += frameScale * (100 / (300 * 60));
+        if (pressure >= 100) {
+          pressure = 100;
+          gameState = "gameover";
+        }
+
+        // Touching a locked doorway counts once until the player backs away.
+        const atDoor = x >= 766 && y >= 202 && y <= 398;
+        if (!atDoor) doorAttempted = false;
+        if (gameState === "playing" && atDoor && !doorAttempted) {
+          doorAttempted = true;
+          if (sample === lock) {
+            if (room === 5) {
+              gameState = "win";
+            } else {
+              room++;
+              x = 60;
+              y = 300;
+              speedX = 0;
+              speedY = 0;
+              sample = null;
+              lock = Math.floor(Math.random() * 3);
+            }
+          } else {
+            pressure = Math.min(100, pressure + 5);
+            if (pressure >= 100) gameState = "gameover";
+          }
+        }
+      }
+
+      // room, spectroscope, door
+      ctx.fillStyle = "#10324a";
+      ctx.fillRect(0, 0, 800, 450);
+      ctx.fillStyle = "#3aa0ff";
+      ctx.fillRect(375, 275, 50, 50);
+      const open = sample === lock;
+      ctx.fillStyle = open ? "#2ecc71" : "#c9a227";
+      ctx.fillRect(770, 220, 30, 160);
+
+      // Room and pressure indicators.
+      ctx.font = "18px sans-serif";
+      ctx.fillStyle = "white";
+      ctx.fillText("LEVEL 1", 20, 30);
+      ctx.fillText("ROOM " + room + " / 5", 110, 30);
+      ctx.fillText(room % 2 === 1 ? "HIGH FRICTION" : "ZERO FRICTION", 20, 55);
+      ctx.fillText("DEPTH PRESSURE", 570, 30);
+      ctx.fillStyle = "#263746";
+      ctx.fillRect(570, 40, 200, 18);
+      ctx.fillStyle = pressure > 70 ? "#ff4d4d" : "#45d483";
+      ctx.fillRect(570, 40, 2 * pressure, 18);
+
+      // Show the lock and selected sample spectra.
+      ctx.fillStyle = "white";
+      ctx.fillText("DOOR LOCK", 240, 30);
+      spectrum(40, samples[lock]);
+      if (sample !== null) {
+        ctx.fillStyle = "white";
+        ctx.fillText("SAMPLE " + (sample + 1), 240, 115);
+        spectrum(125, samples[sample]);
+      }
+      ctx.fillStyle = "white";
+      if (Math.hypot(x - 400, y - 300) < 70) ctx.fillText("Press 1, 2 or 3", 340, 260);
+      if (x > 710 && y >= 202 && y <= 398) ctx.fillText(open ? "Door open!" : "Locked door", 640, 200);
+
+      // player
+      ctx.fillStyle = "#7fffd4";
+      ctx.beginPath();
+      ctx.arc(x, y, 18, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (gameState === "start") {
+        ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "white";
+        ctx.textAlign = "center";
+        ctx.font = "bold 42px sans-serif";
+        ctx.fillText("Nautilus Spectroscope", 400, 145);
+        ctx.font = "18px sans-serif";
+        ctx.fillText("Arrow keys: move. Near the spectroscope, press 1, 2 or 3 to choose a sample.", 400, 200);
+        ctx.fillText("Match the door spectrum, then walk into the open door. Reach room 5.", 400, 230);
+        ctx.font = "bold 24px sans-serif";
+        ctx.fillText("Press Enter to start", 400, 290);
+        ctx.textAlign = "left";
+      } else if (gameState === "win" || gameState === "gameover") {
+        ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "white";
+        ctx.textAlign = "center";
+        if (gameState === "win") {
+          ctx.font = "bold 30px sans-serif";
+          ctx.fillText("LEVEL 1 COMPLETE - Press R to play again", 400, 235);
+        } else {
+          ctx.font = "bold 42px sans-serif";
+          ctx.fillText("PRESSURE CRITICAL", 400, 210);
+          ctx.font = "22px sans-serif";
+          ctx.fillText("Press R to restart", 400, 255);
+        }
+        ctx.textAlign = "left";
+      }
+
+      requestAnimationFrame(loop);
+    }
+    loop();
+  </script>
+</body>
+</html>
