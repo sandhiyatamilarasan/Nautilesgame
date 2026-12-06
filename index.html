@@ -58,8 +58,16 @@
         startLevel(4);
         return;
       }
+      if (gameState === "win" && level === 4 && event.key === "Enter") {
+        startLevel(5);
+        return;
+      }
       if (event.key.toLowerCase() === "r" && gameState !== "start") {
-        restart();
+        if (gameState === "win" && level === 5) {
+          returnToStart();
+        } else {
+          restart();
+        }
         return;
       }
       if (gameState !== "playing") return;
@@ -96,6 +104,12 @@
       restart();
     }
 
+    function returnToStart() {
+      level = 1;
+      restart();
+      gameState = "start";
+    }
+
     function drawSpectrum(top, lines) {
       for (let i = 0; i < 320; i++) {
         ctx.fillStyle = "hsl(" + (270 - i * 270 / 320) + ",100%,50%)";
@@ -111,7 +125,7 @@
       if (gameState !== "playing") return;
 
       // Odd rooms stop quickly; even rooms preserve a little momentum.
-      const friction = room % 2 === 1 ? 0.65 : level === 4 ? 0.95 : 0.92;
+      const friction = level === 5 ? 0.95 : room % 2 === 1 ? 0.65 : level === 4 ? 0.95 : 0.92;
       if (keys.ArrowLeft) speedX -= 0.55 * frameScale;
       if (keys.ArrowRight) speedX += 0.55 * frameScale;
       if (keys.ArrowUp) speedY -= 0.55 * frameScale;
@@ -127,7 +141,7 @@
       if (y < playerRadius) { y = playerRadius; speedY = 0; }
       if (y > canvas.height - playerRadius) { y = canvas.height - playerRadius; speedY = 0; }
 
-      const pressureDuration = level === 1 ? 300 : level === 2 ? 240 : level === 3 ? 200 : 160;
+      const pressureDuration = level === 1 ? 300 : level === 2 ? 240 : level === 3 ? 200 : level === 4 ? 160 : 120;
       pressure += deltaSeconds * (100 / pressureDuration);
       if (pressure >= 100) {
         pressure = 100;
@@ -141,7 +155,7 @@
       if (atDoor && !doorAttempted) {
         doorAttempted = true;
         if (sample === lock) {
-          const roomCount = level === 3 ? 6 : level === 4 ? 7 : 5;
+          const roomCount = level === 3 ? 6 : level === 4 ? 7 : level === 5 ? 8 : 5;
           if (room === roomCount) {
             gameState = "win";
           } else {
@@ -154,7 +168,7 @@
             lock = randomLock();
           }
         } else {
-          const penalty = level === 1 ? 5 : level === 2 ? 7 : level === 3 ? 9 : 11;
+          const penalty = level === 1 ? 5 : level === 2 ? 7 : level === 3 ? 9 : level === 4 ? 11 : 13;
           pressure = Math.min(100, pressure + penalty);
           if (pressure >= 100) gameState = "gameover";
         }
@@ -176,9 +190,9 @@
       ctx.font = "18px sans-serif";
       ctx.fillStyle = "white";
       ctx.textAlign = "left";
-      const roomCount = level === 3 ? 6 : level === 4 ? 7 : 5;
+      const roomCount = level === 3 ? 6 : level === 4 ? 7 : level === 5 ? 8 : 5;
       ctx.fillText("LEVEL " + level + " ROOM " + room + " / " + roomCount, 20, 30);
-      ctx.fillText(room % 2 === 1 ? "HIGH FRICTION" : "ZERO FRICTION", 20, 55);
+      ctx.fillText(level === 5 || room % 2 === 0 ? "ZERO FRICTION" : "HIGH FRICTION", 20, 55);
       ctx.fillText("DEPTH PRESSURE", 570, 30);
       ctx.fillStyle = "#263746";
       ctx.fillRect(570, 40, 200, 18);
@@ -225,11 +239,17 @@
           ctx.font = "bold 24px sans-serif";
           ctx.fillText("Press Enter to start", 400, 290);
         } else if (gameState === "win") {
-          ctx.font = "bold 30px sans-serif";
-          ctx.fillText("LEVEL " + level + " COMPLETE", 400, 235);
-          ctx.font = "22px sans-serif";
-          const instruction = level < 4 ? "Press Enter to start Level " + (level + 1) : "Press R to play again";
-          ctx.fillText(instruction, 400, 275);
+          if (level === 5) {
+            ctx.font = "bold 30px sans-serif";
+            ctx.fillText("YOU ESCAPED THE TRENCH", 400, 235);
+            ctx.font = "22px sans-serif";
+            ctx.fillText("Press R to play again", 400, 275);
+          } else {
+            ctx.font = "bold 30px sans-serif";
+            ctx.fillText("LEVEL " + level + " COMPLETE", 400, 235);
+            ctx.font = "22px sans-serif";
+            ctx.fillText("Press Enter to start Level " + (level + 1), 400, 275);
+          }
         } else {
           ctx.font = "bold 42px sans-serif";
           ctx.fillText("PRESSURE CRITICAL", 400, 210);
