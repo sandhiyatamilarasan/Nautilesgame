@@ -14,11 +14,12 @@
     const samples = [
       { name: "Hydrogen", lines: [410, 434, 486, 656] },
       { name: "Helium", lines: [447, 502, 588, 668] },
-      { name: "Mercury", lines: [405, 436, 546, 578] }
+      { name: "Mercury", lines: [405, 436, 546, 578] },
+      { name: "Magnesium", lines: [457, 517, 518] }
     ];
     const sampleKeys = {
-      "1": 0, "2": 1, "3": 2,
-      Numpad1: 0, Numpad2: 1, Numpad3: 2
+      "1": 0, "2": 1, "3": 2, "4": 3,
+      Numpad1: 0, Numpad2: 1, Numpad3: 2, Numpad4: 3
     };
     const keys = {};
 
@@ -26,6 +27,7 @@
     let y = 300;
     let speedX = 0;
     let speedY = 0;
+    let level = 1;
     let room = 1;
     let pressure = 0;
     let gameState = "start";
@@ -35,12 +37,17 @@
     let previousTime = 0;
 
     function randomLock() {
-      return Math.floor(Math.random() * samples.length);
+      const sampleCount = level === 1 ? 3 : samples.length;
+      return Math.floor(Math.random() * sampleCount);
     }
 
     addEventListener("keydown", event => {
       if (gameState === "start" && event.key === "Enter") {
-        gameState = "playing";
+        startLevel(1);
+        return;
+      }
+      if (gameState === "win" && level === 1 && event.key === "Enter") {
+        startLevel(2);
         return;
       }
       if (event.key.toLowerCase() === "r" && gameState !== "start") {
@@ -51,8 +58,10 @@
 
       keys[event.key] = true;
       const sampleKey = sampleKeys[event.key] !== undefined ? event.key : event.code;
-      if (Math.hypot(x - 400, y - 300) < 70 && sampleKeys[sampleKey] !== undefined) {
-        sample = sampleKeys[sampleKey];
+      const sampleIndex = sampleKeys[sampleKey];
+      const sampleCount = level === 1 ? 3 : samples.length;
+      if (Math.hypot(x - 400, y - 300) < 70 && sampleIndex !== undefined && sampleIndex < sampleCount) {
+        sample = sampleIndex;
       }
     });
 
@@ -72,6 +81,11 @@
       doorAttempted = false;
       for (const key in keys) keys[key] = false;
       gameState = "playing";
+    }
+
+    function startLevel(nextLevel) {
+      level = nextLevel;
+      restart();
     }
 
     function drawSpectrum(top, lines) {
@@ -105,7 +119,8 @@
       if (y < playerRadius) { y = playerRadius; speedY = 0; }
       if (y > canvas.height - playerRadius) { y = canvas.height - playerRadius; speedY = 0; }
 
-      pressure += deltaSeconds * (100 / 300);
+      const pressureDuration = level === 1 ? 300 : 240;
+      pressure += deltaSeconds * (100 / pressureDuration);
       if (pressure >= 100) {
         pressure = 100;
         gameState = "gameover";
@@ -130,7 +145,8 @@
             lock = randomLock();
           }
         } else {
-          pressure = Math.min(100, pressure + 5);
+          const penalty = level === 1 ? 5 : 7;
+          pressure = Math.min(100, pressure + penalty);
           if (pressure >= 100) gameState = "gameover";
         }
       }
@@ -151,7 +167,7 @@
       ctx.font = "18px sans-serif";
       ctx.fillStyle = "white";
       ctx.textAlign = "left";
-      ctx.fillText("LEVEL 1  ROOM " + room + " / 5", 20, 30);
+      ctx.fillText("LEVEL " + level + "  ROOM " + room + " / 5", 20, 30);
       ctx.fillText(room % 2 === 1 ? "HIGH FRICTION" : "ZERO FRICTION", 20, 55);
       ctx.fillText("DEPTH PRESSURE", 570, 30);
       ctx.fillStyle = "#263746";
@@ -171,7 +187,7 @@
 
       if (Math.hypot(x - 400, y - 300) < 70) {
         ctx.fillStyle = "white";
-        ctx.fillText("Press 1, 2 or 3", 340, 260);
+        ctx.fillText(level === 1 ? "Press 1, 2 or 3" : "Press 1, 2, 3 or 4", 340, 260);
       }
       if (x + playerRadius >= 710 && y >= 202 && y <= 398) {
         ctx.fillStyle = "white";
@@ -200,9 +216,9 @@
           ctx.fillText("Press Enter to start", 400, 290);
         } else if (gameState === "win") {
           ctx.font = "bold 30px sans-serif";
-          ctx.fillText("LEVEL 1 COMPLETE", 400, 235);
+          ctx.fillText("LEVEL " + level + " COMPLETE", 400, 235);
           ctx.font = "22px sans-serif";
-          ctx.fillText("Press R to play again", 400, 275);
+          ctx.fillText(level === 1 ? "Press Enter to start Level 2" : "Press R to play again", 400, 275);
         } else {
           ctx.font = "bold 42px sans-serif";
           ctx.fillText("PRESSURE CRITICAL", 400, 210);
