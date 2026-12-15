@@ -6,9 +6,12 @@
   <title>Nautilus Spectroscope</title>
   <meta name="description" content="Play Nautilus Spectroscope, a challenging underwater action-puzzle game with five exciting levels.">
 </head>
+
 <body style="background:#020b14; margin:0">
   <canvas id="game" width="800" height="450" style="display:block; max-width:100%; height:auto"></canvas>
+  aria-label="Nautilus Spectroscope game area"
   <script>
+
     const canvas = document.getElementById("game");
     const ctx = canvas.getContext("2d");
     const playerRadius = 18;
